@@ -18,6 +18,10 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
+if [ -n "${INTEROP_CALLS:-}" ]; then
+    printf '@launched\tprograms.stdout\n' > "${INTEROP_CALLS}"
+fi
+
 cd "$1" || exit 1
 
 # The first file given to cobc holds the program that starts the run.
