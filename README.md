@@ -87,12 +87,15 @@ The build passes `-D` renames to the C compiler, so both calls reach the tracer 
 At each statement the tracer runs the program's dump block, and compares each item with its last copy.
 libcob keeps no pointer to a nested program's function, so the build compiles `main.cob` to C first, and `bin/register-nested-programs.awk` adds a call that passes each nested program's function to the tracer.
 
-- Values are in the form that `DISPLAY` shows, such as `005` for a `PIC 9(3)` item, with the trailing spaces of a text item cut. A table entry is named with its subscript, such as `WS-T(2)`.
+- Values are in the form that `DISPLAY` shows, such as `005` for a `PIC 9(3)` item, with the trailing spaces of a text item cut.
+  A table entry is named with its subscript, such as `WS-T(2)`.
 - A change made through `USING` in a nested program is sent on the `CALL` line, after the nested program's lines.
-- If two statements on one line, or the steps of a `PERFORM VARYING`, follow each other, the line is sent once. After a `CALL`, the same line is sent again.
+- If two statements on one line, or the steps of a `PERFORM VARYING`, follow each other, the line is sent once.
+  After a `CALL`, the same line is sent again.
 - After 10,000 lines, the tracer sends `@lines_stopped` and the program goes on untraced.
 - Events wait in a buffer, and go down the pipe before every `CALL` and when the program ends, so they stay in order with the world calls.
-- The renames depend on internal names in GnuCOBOL 3.2. After an upgrade, run `bin/run-program-tests.sh`.
+- The renames depend on internal names in GnuCOBOL 3.2.
+  After an upgrade, run `bin/run-program-tests.sh`.
 
 `bin/run-program.sh` sets `COB_DUMP_FILE=N`, so libcob doesn't print every item after a run-time error.
 
