@@ -191,6 +191,79 @@ static void compare_items(cob_module *m, int next_line)
    s->last_line = next_line;
 }
 
+/* ---- Run-time errors ---- */
+
+// The name of the last exception, such as EC-BOUND-SUBSCRIPT, as FUNCTION EXCEPTION-STATUS gives it.
+static void put_exception_name(void)
+{
+   cob_field *status = cob_intr_exception_status();
+   size_t n = status && status->data ? status->size : 0;
+   while (n && status->data[n - 1] == ' ')
+      n--;
+   if (n)
+      put_escaped((const char *)status->data, n);
+}
+
+// libcob calls this with the message of every run-time error, such as
+// "main.cob:12: subscript of 'WS-T' out of bounds: 4", and then stops the program.
+static int on_runtime_error(char *message)
+{
+   open_events();
+   cob_module *innermost = NULL;
+   for (cob_module *m = cob_get_global_ptr()->cob_current_module; m && !innermost; m = m->next)
+      if (in_student_file(m))
+         innermost = m;
+
+   const char *text = message;
+   size_t prefix = strlen(student_file);
+   if (strncmp(text, student_file, prefix) == 0 && text[prefix] == ':') {
+      const char *after = strstr(text, ": ");
+      if (after)
+         text = after + 2;
+   }
+   if (strncmp(text, "error: ", 7) == 0)
+      text += 7;
+   size_t n = strlen(text);
+   while (n && (text[n - 1] == ' ' || text[n - 1] == '\n'))
+      n--;
+
+   fputs("@error_raised\truntime\t", events);
+   if (innermost)
+      fprintf(events, "%d", line_of(innermost));
+   fputc('\t', events);
+   put_exception_name();
+   fputc('\t', events);
+   put_escaped(text, n);
+   fputs("\traw\t", events);
+   put_escaped(message, strlen(message));
+   fputc('\n', events);
+
+   // Innermost first: the line that failed, then each CALL or PERFORM that led to it.
+   // A paragraph's frame names the paragraph, and a program's own code names the program.
+   for (cob_module *m = cob_get_global_ptr()->cob_current_module; m; m = m->next)
+      if (in_student_file(m)) {
+         const char *where = m->paragraph_name ? m->paragraph_name
+                           : m->section_name   ? m->section_name
+                                               : m->module_name;
+         fprintf(events, "@error_frame_added\t%d\t%s\t", line_of(m), student_file);
+         put_escaped(where, strlen(where));
+         fputc('\n', events);
+      }
+   flush_events();
+   // libcob goes on to print its own message to stderr and stop the program.
+   return 1;
+}
+
+static void register_error_handler(void)
+{
+   static int registered;
+   static int (*handler)(char *) = on_runtime_error;
+   if (registered)
+      return;
+   registered = 1;
+   cob_sys_error_proc("\0", &handler);
+}
+
 /* ---- Lines ---- */
 
 static int lines_sent;
@@ -203,6 +276,7 @@ void worlds_trace_statement(const enum cob_statement stmt)
    if (lines_stopped || !in_student_file(m))
       return;
    open_events();
+   register_error_handler();
 
    int line = line_of(m);
    compare_items(m, line);
