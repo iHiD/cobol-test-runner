@@ -1,0 +1,30 @@
+@launched	programs.stdout	programs.executed_lines
+program_started	0
+@line_started	10
+@variable_changed	10	WS-I	01
+@line_started	11
+move	11
+@line_started	10
+@variable_changed	10	WS-I	02
+@line_started	11
+move	11
+@line_started	10
+@variable_changed	10	WS-I	03
+@line_started	13
+@line_started	19
+turn_left	19
+@line_started	20
+@variable_changed	20	WS-N	005
+@line_started	14
+@variable_changed	14	WS-T(2)	07
+@variable_changed	14	WS-N	006
+@line_started	15
+@line_started	30
+@variable_changed	30	WS-TMP	012
+@line_started	31
+@variable_changed	31	LS-N	012
+@line_started	32
+@variable_changed	15	WS-N	012
+@line_started	16
+@variable_changed	16	WS-NAME	ALICE
+@line_started	17

@@ -25,7 +25,7 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\tprograms.stdout\n' >&9
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' >&9
 fi
 
 cd "$1" || exit 1
@@ -35,4 +35,6 @@ if [ ! -x program ]; then
     exit 1
 fi
 
+# The program is built with -fdump, so libcob would also print every item after a run-time error.
+export COB_DUMP_FILE=N
 exec ./program
