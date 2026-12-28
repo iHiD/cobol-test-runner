@@ -81,12 +81,12 @@ check "maze: output" "$(cat "${work_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 7,move 7,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors,program_started 0,@line_started 7,move 7,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 7,move 7,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors,program_started 0,@line_started 7,move 7,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "lines: paragraphs, a loop, a table, two statements on a line and a nested program"
@@ -117,14 +117,34 @@ run_program 'ok'
 check "lines, limit: lines" "$(grep -c '^@line_started' "${work_dir}/received")" 10000
 check "lines, limit: end" "$(tail -n 2 "${work_dir}/received" | tr '\n\t' ', ')" "@lines_stopped 7,move 10,"
 
+echo "runtime-error: the error comes with its line, type and frames"
+build_program program-tests/runtime-error
+run_program 'ok'
+check "runtime-error: exit code" "${program_exit_code}" 1
+check "runtime-error: events" "$(grep '^@error' "${work_dir}/received")" "$(printf '%s\n' \
+    "@error_raised	runtime	20	EC-BOUND-SUBSCRIPT	subscript of 'WS-T' out of bounds: 5	raw	main.cob:20: subscript of 'WS-T' out of bounds: 5" \
+    "@error_frame_added	20	main.cob	HELPER" \
+    "@error_frame_added	9	main.cob	MAIN")"
+
 echo "does-not-compile: the compiler's error and exit code come back from the build"
-build_program program-tests/does-not-compile
+INTEROP_CALLS="${work_dir}/build-events" build_program program-tests/does-not-compile
 check "does-not-compile: build exit code" "${build_exit_code}" 1
 grep -q "main.cob:4: error" "${work_dir}/build-output" || {
     echo "does-not-compile: the build's output has no compile error for line 4"
     cat "${work_dir}/build-output"
     exit_code=1
 }
+check "does-not-compile: events" "$(tail -n +2 "${work_dir}/build-events")" \
+    "@error_raised	compile	4		'WS-MISSING' is not defined	raw	main.cob:4: error: 'WS-MISSING' is not defined"
+
+echo "syntax-error: only the first syntax error is sent"
+INTEROP_CALLS="${work_dir}/build-events" build_program program-tests/syntax-error
+check "syntax-error: build exit code" "${build_exit_code}" 1
+check "syntax-error: events" "$(tail -n +2 "${work_dir}/build-events")" \
+    "@error_raised	syntax	4		syntax error, unexpected .	raw	main.cob:4: error: syntax error, unexpected ."
+
+# The does-not-compile program is built last, so the run below finds no program.
+build_program program-tests/does-not-compile
 
 echo "does-not-compile: a program that wasn't built doesn't run"
 run_program 'ok'

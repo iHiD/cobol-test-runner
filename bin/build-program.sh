@@ -20,8 +20,11 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
+    exec 9> "${INTEROP_CALLS}"
+else
+    exec 9> /dev/null
 fi
+printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' >&9
 
 bin_dir=$(cd "$(dirname "$0")" && pwd)
 cd "$1" || exit 1
@@ -41,14 +44,27 @@ cobol_flags=(-x -debug -ftraceall -fdump=WS,LS -ffold-call=upper)
 renames="-Dcob_trace_statement=worlds_trace_statement"
 renames+=" -Dcob_dump_field_ext=worlds_dump_field_ext -Dcob_dump_output=worlds_dump_output"
 
-# main.cob is compiled to C first, so that each nested program can pass the tracer its function.
 mkdir -p .worlds-build
-cobc -C "${cobol_flags[@]}" -o .worlds-build/main.c main.cob || exit 1
+log=.worlds-build/cobc-output
+
+# Runs cobc, prints what it printed, and sends each error it reported as an event.
+cobc_or_report() {
+    cobc "$@" 2> "${log}"
+    local status=$?
+    cat "${log}" >&2
+    if [ "${status}" -ne 0 ]; then
+        awk -f "${bin_dir}/send-compile-errors.awk" "${log}" >&9
+        exit "${status}"
+    fi
+}
+
+# main.cob is compiled to C first, so that each nested program can pass the tracer its function.
+cobc_or_report -C "${cobol_flags[@]}" -o .worlds-build/main.c main.cob
 awk -f "${bin_dir}/register-nested-programs.awk" .worlds-build/main.c > .worlds-build/traced.c || exit 1
 mv .worlds-build/traced.c .worlds-build/main.c
 
 # The tracer is compiled on its own, so the renames don't apply to it.
-cobc -c -o .worlds-build/worlds_trace.o "${bin_dir}/worlds_trace.c" || exit 1
+cobc_or_report -c -o .worlds-build/worlds_trace.o "${bin_dir}/worlds_trace.c"
 
-exec cobc "${cobol_flags[@]}" -A "${renames}" -o program \
+cobc_or_report "${cobol_flags[@]}" -A "${renames}" -o program \
     .worlds-build/main.c "${others[@]}" .worlds-build/worlds_trace.o
