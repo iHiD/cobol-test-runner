@@ -76,7 +76,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines` and `programs.stdout_per_line`, separated by tabs.
 
 ### Lines and items
 
@@ -95,6 +95,13 @@ libcob keeps no pointer to a nested program's function, so the build compiles `m
 - The renames depend on internal names in GnuCOBOL 3.2. After an upgrade, run `bin/run-program-tests.sh`.
 
 `bin/run-program.sh` sets `COB_DUMP_FILE=N`, so libcob doesn't print every item after a run-time error.
+
+### Prints
+
+`DISPLAY` to stdout sends `@stdout_written` with its line and text on the calls pipe, in place of stdout.
+The build renames libcob's `cob_display` to the tracer's `worlds_display`, which points `stdout` at memory while libcob writes the text, so the text is exactly what `DISPLAY` prints, such as `+0003.00` for a `PIC S9(4)V99 COMP-3` item.
+The line is that of the innermost program in `main.cob`, so a `DISPLAY` in the world's library names the student's `CALL` line.
+`DISPLAY ... UPON SYSERR` still goes to stderr.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
