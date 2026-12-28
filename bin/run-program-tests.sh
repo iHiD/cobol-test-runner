@@ -50,6 +50,11 @@ run_program() {
 
     wait "${program}"
     program_exit_code=$?
+    # The program sends its last events as it exits, so the caller gets a moment to read them.
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "${caller}" 2> /dev/null || break
+        sleep 0.1
+    done
     kill "${caller}" 2> /dev/null
     wait "${caller}" 2> /dev/null
 }
