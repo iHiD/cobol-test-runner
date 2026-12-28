@@ -20,7 +20,7 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.stdout_per_line\n' > "${INTEROP_CALLS}"
 fi
 
 bin_dir=$(cd "$(dirname "$0")" && pwd)
@@ -36,10 +36,12 @@ done
 
 # -debug adds the run-time checks, and makes a run-time error name the line it happened on.
 # -ffold-call=upper lets a program write CALL "move" for a program named MOVE.
-# -ftraceall and -fdump add the calls that bin/worlds_trace.c takes over through the renames.
+# -ftraceall and -fdump add the calls that bin/worlds_trace.c takes over through the renames,
+# and DISPLAY's cob_display goes to the tracer too.
 cobol_flags=(-x -debug -ftraceall -fdump=WS,LS -ffold-call=upper)
 renames="-Dcob_trace_statement=worlds_trace_statement"
 renames+=" -Dcob_dump_field_ext=worlds_dump_field_ext -Dcob_dump_output=worlds_dump_output"
+renames+=" -Dcob_display=worlds_display"
 
 # main.cob is compiled to C first, so that each nested program can pass the tracer its function.
 mkdir -p .worlds-build

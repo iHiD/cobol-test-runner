@@ -1,0 +1,21 @@
+@launched	programs.stdout	programs.executed_lines	programs.stdout_per_line
+program_started	0
+@line_started	9
+@stdout_written	9	Hello 005\n
+@line_started	10
+move	10
+@line_started	11
+@stdout_written	11	+0003.00
+@line_started	12
+@variable_changed	12	WS-S	A\tB\\C
+@line_started	13
+@stdout_written	13	|A\tB\\C|\n
+@line_started	14
+@line_started	15
+@stdout_written	15	one\n
+@stdout_written	15	two\n
+@line_started	16
+@line_started	22
+@stdout_written	22	HEY\n
+@line_started	23
+@line_started	17
