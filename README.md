@@ -76,7 +76,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
 
 ### Lines and items
 
@@ -98,6 +98,21 @@ libcob keeps no pointer to a nested program's function, so the build compiles `m
   After an upgrade, run `bin/run-program-tests.sh`.
 
 `bin/run-program.sh` sets `COB_DUMP_FILE=N`, so libcob doesn't print every item after a run-time error.
+
+### Errors
+
+If the build fails, `bin/build-program.sh` sends `@error_raised` for each error cobc reported in `main.cob`, in the order of their lines, with the kind `compile`.
+`bin/send-compile-errors.awk` reads cobc's output for these.
+If one of the errors is a syntax error, it sends only the first syntax error with the kind `syntax`, because the errors after it often follow from it.
+A linker's error, such as a program that defines its own `MOVE`, has no line in `main.cob`, so it is sent with an empty line.
+cobc gives no columns.
+
+At run time, `bin/worlds_trace.c` registers an error handler with libcob through `CBL_ERROR_PROC` at the first statement.
+For an error such as a subscript out of range, it sends `@error_raised` with the kind `runtime`, the line, the exception's name (such as `EC-BOUND-SUBSCRIPT`) and libcob's message.
+Then it sends `@error_frame_added` for each program in `main.cob` that is running, innermost first, named by its current paragraph or by the program's name.
+A paragraph run by `PERFORM` has no frame of its own.
+libcob then prints its own message and stops the program, as before.
+`DIVIDE BY 0` without `ON SIZE ERROR` raises no error: as COBOL says, the statement sets an exception and the program goes on.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
