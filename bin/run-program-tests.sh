@@ -50,6 +50,11 @@ run_program() {
 
     wait "${program}"
     program_exit_code=$?
+    # The program sends its last events as it exits, so the caller gets a moment to read them.
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "${caller}" 2> /dev/null || break
+        sleep 0.1
+    done
     kill "${caller}" 2> /dev/null
     wait "${caller}" 2> /dev/null
 }
@@ -76,13 +81,41 @@ check "maze: output" "$(cat "${work_dir}/output")" "Finished"
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout,program_started 0,move 7,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 7,move 7,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout,program_started 0,move 7,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines,program_started 0,@line_started 7,move 7,"
 check "maze, done: exit code" "${program_exit_code}" 0
+
+echo "lines: paragraphs, a loop, a table, two statements on a line and a nested program"
+build_program program-tests/lines
+check "lines: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+diff "${work_dir}/received" program-tests/lines/expected_calls.txt || exit_code=1
+check "lines: exit code" "${program_exit_code}" 0
+
+echo "lines: the tracer stops after 10,000 lines, and the program goes on"
+mkdir -p "${work_dir}/long"
+cp program-tests/lines/maze.cob program-tests/lines/interop.c "${work_dir}/long/"
+cat > "${work_dir}/long/main.cob" <<'COBOL'
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. MAIN.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-I PIC 9(6).
+       PROCEDURE DIVISION.
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 20000
+               CONTINUE
+           END-PERFORM
+           CALL "MOVE"
+           STOP RUN.
+COBOL
+build_program "${work_dir}/long"
+run_program 'ok'
+check "lines, limit: lines" "$(grep -c '^@line_started' "${work_dir}/received")" 10000
+check "lines, limit: end" "$(tail -n 2 "${work_dir}/received" | tr '\n\t' ', ')" "@lines_stopped 7,move 10,"
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
 build_program program-tests/does-not-compile

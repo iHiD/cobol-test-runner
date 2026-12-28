@@ -1,0 +1,34 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. MAIN.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-I PIC 99.
+       01 WS-N PIC 9(3) VALUE 0.
+       01 WS-T PIC 99 OCCURS 3 TIMES.
+       01 WS-NAME PIC X(10) VALUE "BOB".
+       PROCEDURE DIVISION.
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 2
+               CALL "MOVE"
+           END-PERFORM
+           PERFORM STEP-TWICE
+           MOVE 7 TO WS-T(2)  ADD 1 TO WS-N
+           CALL "DOUBLE-IT" USING WS-N
+           MOVE "ALICE" TO WS-NAME
+           STOP RUN.
+       STEP-TWICE.
+           CALL "TURN-LEFT"
+           ADD 5 TO WS-N.
+
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DOUBLE-IT.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-TMP PIC 9(3).
+       LINKAGE SECTION.
+       01 LS-N PIC 9(3).
+       PROCEDURE DIVISION USING LS-N.
+           COMPUTE WS-TMP = LS-N * 2
+           MOVE WS-TMP TO LS-N
+           GOBACK.
+       END PROGRAM DOUBLE-IT.
+       END PROGRAM MAIN.
