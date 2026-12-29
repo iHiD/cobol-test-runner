@@ -301,3 +301,55 @@ void worlds_trace_statement(const enum cob_statement stmt)
       last_line = -1;
    }
 }
+
+/* ---- Prints ---- */
+
+// DISPLAY calls this in place of libcob's cob_display. For stdout, which is device 0, it lets
+// libcob write the text into memory, so the text is exactly what DISPLAY would print, and sends
+// it with the line of the innermost program in main.cob. A DISPLAY in the world's library
+// therefore names the student's CALL line. Other devices, such as SYSERR, keep libcob's handling.
+void worlds_display(const int to_device, const int newline, const int varcnt, ...)
+{
+   cob_field *fields[256];
+   int count = varcnt < 256 ? varcnt : 256;
+   va_list ap;
+   va_start(ap, varcnt);
+   for (int i = 0; i < count; i++)
+      fields[i] = va_arg(ap, cob_field *);
+   va_end(ap);
+
+   if (to_device != 0) {
+      for (int i = 0; i < count; i++)
+         cob_display(to_device, newline && i == count - 1, 1, fields[i]);
+      if (count == 0)
+         cob_display(to_device, newline, 0);
+      return;
+   }
+
+   open_events();
+   char *text = NULL;
+   size_t size = 0;
+   FILE *memory = open_memstream(&text, &size);
+   FILE *real_stdout = stdout;
+   fflush(real_stdout);
+   // libcob writes DISPLAY's text to whatever stdout is when it is called.
+   stdout = memory;
+   for (int i = 0; i < count; i++)
+      cob_display(0, newline && i == count - 1, 1, fields[i]);
+   if (count == 0)
+      cob_display(0, newline, 0);
+   stdout = real_stdout;
+   fclose(memory);
+
+   cob_module *m = NULL;
+   for (cob_module *c = cob_get_global_ptr()->cob_current_module; c && !m; c = c->next)
+      if (in_student_file(c))
+         m = c;
+   fputs("@stdout_written\t", events);
+   if (m)
+      fprintf(events, "%d", line_of(m));
+   fputc('\t', events);
+   put_escaped(text, size);
+   fputc('\n', events);
+   free(text);
+}

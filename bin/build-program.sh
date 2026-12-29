@@ -24,7 +24,7 @@ if [ -n "${INTEROP_CALLS:-}" ]; then
 else
     exec 9> /dev/null
 fi
-printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' >&9
+printf '@launched\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\n' >&9
 
 bin_dir=$(cd "$(dirname "$0")" && pwd)
 cd "$1" || exit 1
@@ -39,10 +39,12 @@ done
 
 # -debug adds the run-time checks, and makes a run-time error name the line it happened on.
 # -ffold-call=upper lets a program write CALL "move" for a program named MOVE.
-# -ftraceall and -fdump add the calls that bin/worlds_trace.c takes over through the renames.
+# -ftraceall and -fdump add the calls that bin/worlds_trace.c takes over through the renames,
+# and DISPLAY's cob_display goes to the tracer too.
 cobol_flags=(-x -debug -ftraceall -fdump=WS,LS -ffold-call=upper)
 renames="-Dcob_trace_statement=worlds_trace_statement"
 renames+=" -Dcob_dump_field_ext=worlds_dump_field_ext -Dcob_dump_output=worlds_dump_output"
+renames+=" -Dcob_display=worlds_display"
 
 mkdir -p .worlds-build
 log=.worlds-build/cobc-output

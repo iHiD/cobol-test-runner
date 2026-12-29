@@ -77,16 +77,17 @@ echo "maze: comparing the calls to expected_calls.txt"
 run_program 'ok\ttrue'
 diff "${work_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
 check "maze: exit code" "${program_exit_code}" 0
-check "maze: output" "$(cat "${work_dir}/output")" "Finished"
+# DISPLAY sends its text on the calls pipe in place of stdout.
+check "maze: output" "$(cat "${work_dir}/output")" ""
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors,program_started 0,@line_started 7,move 7,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors programs.stdout_per_line,program_started 0,@line_started 7,move 7,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors,program_started 0,@line_started 7,move 7,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched programs.stdout programs.executed_lines programs.structured_errors programs.stdout_per_line,program_started 0,@line_started 7,move 7,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "lines: paragraphs, a loop, a table, two statements on a line and a nested program"
@@ -125,6 +126,12 @@ check "runtime-error: events" "$(grep '^@error' "${work_dir}/received")" "$(prin
     "@error_raised	runtime	20	EC-BOUND-SUBSCRIPT	subscript of 'WS-T' out of bounds: 5	raw	main.cob:20: subscript of 'WS-T' out of bounds: 5" \
     "@error_frame_added	20	main.cob	HELPER" \
     "@error_frame_added	9	main.cob	MAIN")"
+
+echo "prints: each DISPLAY comes with its line, in the form DISPLAY writes"
+build_program program-tests/prints
+run_program 'ok'
+diff "${work_dir}/received" program-tests/prints/expected_calls.txt || exit_code=1
+check "prints: output" "$(cat "${work_dir}/output")" "to stderr"
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
 INTEROP_CALLS="${work_dir}/build-events" build_program program-tests/does-not-compile

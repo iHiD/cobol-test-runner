@@ -1,4 +1,4 @@
-@launched	programs.stdout	programs.executed_lines	programs.structured_errors
+@launched	programs.stdout	programs.executed_lines	programs.structured_errors	programs.stdout_per_line
 program_started	0
 @line_started	7
 move	7
@@ -11,4 +11,5 @@ can_move	9
 @line_started	11
 move	11
 @line_started	13
+@stdout_written	13	Finished\n
 @line_started	14
